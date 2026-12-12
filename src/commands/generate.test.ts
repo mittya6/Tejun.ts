@@ -7,6 +7,8 @@ import {
   isPresetName,
   resolveTemplatePaths,
   parseFormats,
+  selectPresetNames,
+  listPresetTemplates,
 } from './generate';
 import { parseMarkdown } from '../parser/markdownParser';
 import { generateHtml } from '../generators/htmlGenerator';
@@ -18,6 +20,7 @@ import type { ProcedureDocument } from '../parser/types';
 vi.mock('fs', () => ({
   default: {
     existsSync: vi.fn(),
+    readdirSync: vi.fn(),
     promises: {
       readFile: vi.fn(),
       mkdir: vi.fn(),
@@ -277,5 +280,36 @@ describe('resolveTemplatePaths', () => {
       html: undefined,
       excel: 'my.xlsx',
     });
+  });
+});
+
+describe('selectPresetNames', () => {
+  const files = ['simple.xlsx', 'default.html', 'default.xlsx', 'slide.html', 'memo.txt'];
+
+  it('HTML・PDFは.html、Excelは.xlsxのあるプリセット名を昇順で返す', () => {
+    expect(selectPresetNames(files, ['html'])).toEqual(['default', 'slide']);
+    expect(selectPresetNames(files, ['pdf'])).toEqual(['default', 'slide']);
+    expect(selectPresetNames(files, ['excel'])).toEqual(['default', 'simple']);
+  });
+
+  it('複数形式の場合は全形式のファイルが揃うプリセットだけを返す', () => {
+    expect(selectPresetNames(files, ['html', 'excel'])).toEqual(['default']);
+  });
+
+  it('該当するファイルがない場合は空配列を返す', () => {
+    expect(selectPresetNames(['memo.txt'], ['html'])).toEqual([]);
+  });
+});
+
+describe('listPresetTemplates', () => {
+  it('プリセットディレクトリのファイルだけを対象にする（サブフォルダは除く）', () => {
+    const entry = (name: string, isFile: boolean): fs.Dirent =>
+      ({ name, isFile: () => isFile }) as fs.Dirent;
+    vi.mocked(fs.readdirSync).mockReturnValue([
+      entry('default.html', true),
+      entry('old.html', false),
+    ] as unknown as ReturnType<typeof fs.readdirSync>);
+    expect(listPresetTemplates(['html'])).toEqual(['default']);
+    expect(fs.readdirSync).toHaveBeenCalledWith(PRESET_DIR, { withFileTypes: true });
   });
 });

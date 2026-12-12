@@ -11,7 +11,7 @@ import { ParseError, GeneratorError } from '../utils/errors';
 export type OutputFormat = 'html' | 'excel' | 'pdf';
 
 /** 指定できる出力形式 */
-const OUTPUT_FORMATS: readonly string[] = ['html', 'excel', 'pdf'] satisfies OutputFormat[];
+export const OUTPUT_FORMATS: readonly OutputFormat[] = ['html', 'excel', 'pdf'];
 
 /** generate コマンドに渡されるオプション */
 export interface GenerateOptions {
@@ -31,7 +31,7 @@ export interface GenerateOptions {
  * @returns 出力形式なら true
  */
 function isOutputFormat(value: string): value is OutputFormat {
-  return OUTPUT_FORMATS.includes(value);
+  return (OUTPUT_FORMATS as readonly string[]).includes(value);
 }
 
 /**
@@ -93,6 +93,45 @@ export interface TemplatePaths {
   /** HTML・PDF出力に使うテンプレート */
   html?: string;
   excel?: string;
+}
+
+/** 出力形式ごとに使うテンプレートの拡張子 */
+const TEMPLATE_EXT: Record<OutputFormat, '.html' | '.xlsx'> = {
+  html: '.html',
+  excel: '.xlsx',
+  pdf: '.html',
+};
+
+/**
+ * ファイル名の一覧から、指定したすべての出力形式でテンプレートが揃うプリセット名を求める
+ *
+ * @param fileNames プリセットディレクトリ内のファイル名
+ * @param formats 出力形式
+ * @returns プリセット名（拡張子を除くファイル名）の昇順一覧
+ */
+export function selectPresetNames(
+  fileNames: readonly string[],
+  formats: readonly OutputFormat[],
+): string[] {
+  const exts = [...new Set(formats.map((f) => TEMPLATE_EXT[f]))];
+  const names = new Set(fileNames.map((f) => path.parse(f).name));
+  return [...names]
+    .filter((name) => exts.every((ext) => fileNames.includes(`${name}${ext}`)))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * プリセットディレクトリから、指定した出力形式で使えるプリセット名を取得する（サブフォルダは除く）
+ *
+ * @param formats 出力形式
+ * @returns プリセット名の昇順一覧
+ */
+export function listPresetTemplates(formats: readonly OutputFormat[]): string[] {
+  const fileNames = fs
+    .readdirSync(PRESET_TEMPLATE_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+  return selectPresetNames(fileNames, formats);
 }
 
 /**

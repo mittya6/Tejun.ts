@@ -1,9 +1,60 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { runGenerate, parseFormats } from './commands/generate';
+import {
+  runGenerate,
+  parseFormats,
+  listPresetTemplates,
+  OUTPUT_FORMATS,
+} from './commands/generate';
 import type { GenerateOptions, OutputFormat } from './commands/generate';
 import { ParseError, GeneratorError, TemplateError } from './utils/errors';
 import { expandInputFiles } from './utils/inputFiles';
+import { selectOption } from './utils/prompt';
+
+/** CLIから受け取るオプション（出力形式・テンプレートは未指定なら対話で選ぶ） */
+type CliOptions = Omit<GenerateOptions, 'format'> & { format?: OutputFormat[] };
+
+/** 対話で選べないとき（標準入力が端末でない場合）の出力形式 */
+const DEFAULT_FORMATS: OutputFormat[] = ['html'];
+
+/**
+ * 出力形式・テンプレートが未指定なら、ユーザーに選択させて補う
+ *
+ * 標準入力が端末でない場合は選択させず、既定の形式・テンプレートを使う。
+ *
+ * @param options CLIオプション
+ * @returns 出力形式・テンプレートを確定したオプション
+ */
+async function completeOptions(options: CliOptions): Promise<GenerateOptions> {
+  if (!process.stdin.isTTY) {
+    return { ...options, format: options.format ?? DEFAULT_FORMATS };
+  }
+  const format =
+    options.format ??
+    parseFormats(await selectOption('出力形式を選択してください', OUTPUT_FORMATS));
+  const template =
+    options.template ??
+    (await selectOption('テンプレートを選択してください', listPresetTemplates(format)));
+  return { ...options, format, template };
+}
+
+/**
+ * `-h` に表示する、出力形式ごとに選べるテンプレートの一覧を作る
+ *
+ * @returns ヘルプに追記する文字列
+ */
+function buildTemplateHelp(): string {
+  const lines = OUTPUT_FORMATS.map(
+    (f) => `  ${f.padEnd(6)}: ${listPresetTemplates([f]).join(', ')}`,
+  );
+  return [
+    '',
+    '選択できるテンプレート（-t に指定するプリセット名）:',
+    ...lines,
+    '',
+    '-f / -t を省略した場合は、起動時に選択肢が表示されます。',
+  ].join('\n');
+}
 
 /**
  * エラー内容を標準エラー出力に表示する
@@ -40,7 +91,6 @@ program
         process.exit(1);
       }
     },
-    ['html'] as OutputFormat[],
   )
   .option('-o, --out <directory>', '出力先ディレクトリ', './output')
   .option(
@@ -55,10 +105,13 @@ program
     '--browser <path>',
     'PDF出力に使うブラウザ（Edge / Chrome）の実行ファイルのパス（省略時は自動で探す）',
   )
-  .action(async (fileArgs: string[], options: GenerateOptions) => {
+  .addHelpText('after', buildTemplateHelp)
+  .action(async (fileArgs: string[], cliOptions: CliOptions) => {
     let files: string[];
+    let options: GenerateOptions;
     try {
       files = await expandInputFiles(fileArgs);
+      options = await completeOptions(cliOptions);
     } catch (err) {
       reportError(err);
       process.exit(1);
