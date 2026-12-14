@@ -17,7 +17,8 @@
     "format": "prettier --write src",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "lint:text": "textlint README.md \"starter-kit/*.md\""
   },
   "keywords": [],
   "author": "",
@@ -35,6 +36,8 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-sonarjs": "^4.2.2",
     "prettier": "^3.8.4",
+    "textlint": "^16.1.4",
+    "textlint-rule-preset-ja-technical-writing": "^12.1.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.11"
