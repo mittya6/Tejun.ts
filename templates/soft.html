@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{meta.title}}</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+:root{
+  /* やわらかい: クリーム色の地に白いカード。ミントを主役に、ピーチを確認事項に使う */
+  --bg:#fbf7f1;--card:#ffffff;--ink:#3d3a36;--muted:#8a847c;--border:#eee6da;--code-bg:#f6f1e8;
+  --accent:#3aa58f;--accent-bg:#e4f4ef;--peach:#f2a07b;--peach-bg:#fdeee5;
+  --radius:20px;--shadow:0 2px 0 #efe7db,0 10px 24px rgba(120,100,70,.06);
+  --space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:28px;--space-xl:48px;
+}
+body{font-family:'Zen Maru Gothic','M PLUS Rounded 1c','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.9;font-size:16px}
+.page{max-width:800px;margin:0 auto;padding:var(--space-xl) 24px}
+
+/* ── Header（大きな角丸カードに、日付をタグ風に並べる） ── */
+.doc-header{background:var(--accent);color:#fff;border-radius:28px;padding:40px 36px 32px;
+  margin-bottom:var(--space-xl);position:relative;overflow:hidden}
+.doc-header::before,.doc-header::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}
+.doc-header::before{width:220px;height:220px;right:-60px;top:-90px}
+.doc-header::after{width:120px;height:120px;right:90px;bottom:-70px;background:rgba(242,160,123,.35)}
+.doc-title{position:relative;font-size:2rem;font-weight:700;line-height:1.4}
+.doc-tags{position:relative;display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-md)}
+.doc-meta{font-size:.8rem;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 14px;font-variant-numeric:tabular-nums}
+
+.doc-overview{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:var(--space-lg) 32px;margin-bottom:var(--space-xl)}
+
+/* ── 大項目（丸い番号バッジと見出し） ── */
+.category{margin-bottom:var(--space-xl)}
+.category img{max-width:66.67%;height:auto}
+.category-title{display:flex;align-items:center;gap:12px;font-size:1.45rem;font-weight:700;line-height:1.4;margin-bottom:var(--space-md)}
+.category-num{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.category-body{margin:0 0 var(--space-lg) 56px;color:var(--muted)}
+
+/* ── Step（1手順を1枚のカードにする） ── */
+.step{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;
+  background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:22px 26px;margin-bottom:var(--space-md);break-inside:avoid}
+.step-num{grid-column:1;grid-row:1;background:var(--accent-bg);color:var(--accent);font-weight:700;
+  border-radius:999px;padding:0 12px;font-size:.9rem;line-height:2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.step-head{grid-column:2;grid-row:1}
+.step-ttl{font-size:1.12rem;font-weight:700;line-height:1.5}
+.step-body{grid-column:1 / -1;grid-row:2;margin-top:var(--space-md);min-width:0}
+.step-block{margin-bottom:var(--space-md)}
+.step-block:last-child{margin-bottom:0}
+.step-block.expected{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline;
+  background:var(--peach-bg);border-radius:14px;padding:12px 18px}
+.step-block-label{color:#c86b44;font-size:.82rem;font-weight:700;white-space:nowrap}
+.step-block-label::before{content:"✓";display:inline-grid;place-items:center;width:1.4em;height:1.4em;margin-right:.4em;
+  border-radius:50%;background:var(--peach);color:#fff;font-size:.8em}
+
+/* Markdown本文 */
+.md-content p{margin-bottom:.6em}
+.md-content p:last-child{margin-bottom:0}
+.md-content a{color:var(--accent)}
+.page ul,.page ol{margin-bottom:.6em}
+.page ul{padding-left:1.2em}
+.page ul > li::marker{color:var(--accent)}
+.page ol{padding-left:1.5em}
+.page ol > li::marker{color:var(--accent);font-weight:700}
+.page li{margin-bottom:.2em}
+.md-content code{background:var(--code-bg);padding:2px 7px;border-radius:6px;
+  font-size:.85em;font-family:ui-monospace,Consolas,'Cascadia Mono',monospace}
+.md-content pre{background:var(--code-bg);padding:14px 16px;border-radius:12px;
+  overflow-x:auto;font-size:.85em;margin-bottom:.6em}
+.md-content pre code{background:transparent;padding:0}
+.md-content strong{font-weight:700;background:linear-gradient(transparent 62%,#ffe3a3 62%)}
+.md-content table{border-collapse:separate;border-spacing:0;margin-bottom:var(--space-md);
+  border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.md-content table:last-child{margin-bottom:0}
+.md-content th,.md-content td{border-bottom:1px solid var(--border);padding:var(--space-sm) 14px;vertical-align:top}
+.md-content tr:last-child td{border-bottom:none}
+.md-content th{background:var(--accent-bg);font-weight:700}
+.md-content th:not([align]){text-align:left}
+.step-img{max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;
+  border:1px solid var(--border);margin-top:var(--space-sm);display:block}
+
+/* ── 画像の拡大表示（JS不使用） ── */
+.img-zoom{cursor:zoom-in}
+.img-zoom:has(:checked){cursor:zoom-out}
+.img-zoom:has(:checked)::before{content:"";position:fixed;inset:0;z-index:100;
+  background:rgba(61,58,54,.6);animation:img-zoom-fade .25s ease-out}
+.img-zoom:has(:checked) img{position:fixed;top:50%;left:50%;z-index:101;
+  width:auto;height:auto;max-width:90vw;max-height:90vh;margin:0;border:none;border-radius:16px;
+  transform:translate(-50%,-50%);box-shadow:0 8px 32px rgba(0,0,0,.3);
+  animation:img-zoom-in .25s ease-out}
+@keyframes img-zoom-fade{from{opacity:0}}
+@keyframes img-zoom-in{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
+
+/* ── 右メニュー（目次。白いカードに収める） ── */
+.category,.step{scroll-margin-top:var(--space-lg)}
+@media (min-width:1024px){
+  :root{--toc-space:280px;--page-w:min(800px,calc(100% - var(--toc-space)));
+    --page-left:max(0px,min(calc(50% - 400px),calc(100% - 800px - var(--toc-space))))}
+  .page{width:var(--page-w);margin-left:var(--page-left)}
+}
+.toc{display:block;position:fixed;inset:auto;top:var(--space-xl);left:calc(var(--page-left) + var(--page-w) + var(--space-xs));width:250px;
+  height:auto;max-height:calc(100vh - 2 * var(--space-xl));margin:0;padding:var(--space-md);border:none;border-radius:var(--radius);
+  background:var(--card);box-shadow:var(--shadow);color:inherit;overflow-y:auto;font-size:.82rem;line-height:1.5}
+.toc-label{font-size:.78rem;font-weight:700;color:var(--muted);margin:0 0 var(--space-sm) var(--space-sm)}
+.toc > ol{scroll-target-group:auto}
+.toc ol{list-style:none}
+.toc ol,.toc li{margin:0;padding:0}
+.toc ol ol{margin:2px 0 var(--space-sm)}
+.toc a{display:block;padding:4px 10px;border-radius:10px;color:var(--muted);text-decoration:none}
+.toc > ol > li > a{font-weight:700;color:var(--ink)}
+.toc ol ol a{padding-left:22px}
+.toc a:hover{background:var(--bg)}
+.toc a:target-current{background:var(--accent-bg);color:var(--accent);font-weight:700}
+.toc-toggle{display:none;position:fixed;top:var(--space-md);right:var(--space-md);z-index:10;
+  width:44px;height:44px;align-items:center;justify-content:center;border-radius:50%;
+  border:none;background:var(--card);box-shadow:var(--shadow);color:var(--accent);cursor:pointer}
+@media (max-width:1023.98px){
+  .toc-toggle{display:flex}
+  .toc:not(:popover-open){display:none}
+  .toc{top:12px;right:12px;left:auto;width:min(300px,85vw);height:calc(100vh - 24px);max-height:none;padding:var(--space-lg) var(--space-md)}
+  .toc::backdrop{background:rgba(61,58,54,.25)}
+}
+
+/* ── Footer ── */
+.doc-footer{text-align:center;margin-top:var(--space-xl);font-size:.75rem;color:var(--muted)}
+
+@media print{
+  .toc-toggle{display:none}
+  body{background:#fff;font-size:12px}
+  .page{max-width:none;width:auto;margin:0;padding:0}
+  .doc-header{background:none;color:var(--ink);border:2px solid var(--accent)}
+  .doc-header::before,.doc-header::after{display:none}
+  .doc-meta{background:var(--accent-bg)}
+  .step,.doc-overview{box-shadow:none;border:1px solid var(--border)}
+  .toc,.toc:not(:popover-open){display:block;position:static;width:auto;height:auto;max-height:none;
+    margin-bottom:var(--space-xl);box-shadow:none;overflow:visible}
+  .toc > ol{scroll-target-group:none}
+  .category{break-before:page}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="doc-header">
+  <h1 class="doc-title">{{meta.title}}</h1>
+  <div class="doc-tags">
+    <span class="doc-meta">作成日 {{meta.date}}</span>
+    <span class="doc-meta">更新日 {{meta.update}}</span>
+  </div>
+</header>
+
+{{#if root.body}}
+<section class="doc-overview md-content">
+  {{root.body}}
+</section>
+{{/if}}
+
+<nav class="toc" id="toc" popover aria-label="目次">
+  <div class="toc-label">もくじ</div>
+  <ol>
+    {{#each # steps}}
+    <li>
+      <a href="#sec-{{#.index}}">{{#.index}}. {{#}}</a>
+      {{#if ##}}
+      <ol>
+        {{#each ## steps}}
+        <li><a href="#step-{{#.index}}-{{##.index}}">{{#.index}}-{{##.index}} {{##}}</a></li>
+        {{/each}}
+      </ol>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+</nav>
+
+{{#each # steps}}
+<section class="category" id="sec-{{#.index}}">
+  <h2 class="category-title"><span class="category-num">{{#.index}}</span>{{#}}</h2>
+  {{#if #.body}}
+  <div class="category-body md-content">{{#.body}}</div>
+  {{/if}}
+  {{#each ## steps}}
+  <section class="step" id="step-{{#.index}}-{{##.index}}">
+    <div class="step-num">{{#.index}}-{{##.index}}</div>
+    <div class="step-head">
+      <h3 class="step-ttl">{{##}}</h3>
+    </div>
+    <div class="step-body">
+      <div class="step-block instruction">
+        <div class="step-content md-content">{{##.body}}</div>
+      </div>
+      {{#if ##.>}}
+      <div class="step-block expected">
+        <div class="step-block-label">確認</div>
+        <div class="step-content md-content">{{##.>}}</div>
+      </div>
+      {{/if}}
+    </div>
+  </section>
+  {{/each}}
+</section>
+{{/each}}
+
+<footer class="doc-footer">
+  Generated by Tejun.ts &mdash; ${date}
+</footer>
+
+</div>
+
+<button type="button" class="toc-toggle" popovertarget="toc" aria-label="目次を開く">
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</button>
+
+<script>
+// 幅が狭い場合に開いた目次は、項目を選んだら閉じる
+document.getElementById('toc').addEventListener('click', function (e) {
+  if (e.target.closest('a') && this.matches(':popover-open')) this.hidePopover();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{meta.title}}</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+:root{
+  /* 帳票風: 白黒と灰色の見出しセルだけで構成する。罫線は外枠を太く、内側を細く */
+  --ink:#111;--muted:#555;--line:#111;--thin:#9a9a9a;--cell:#ececec;--code-bg:#f3f3f3;
+  --mincho:'BIZ UDPMincho','Yu Mincho','Hiragino Mincho ProN','MS PMincho',serif;
+  --space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:28px;--space-xl:44px;
+}
+body{font-family:'BIZ UDPGothic','Yu Gothic UI','Hiragino Sans','Noto Sans JP',Meiryo,sans-serif;
+  background:#e9e9e6;color:var(--ink);line-height:1.7;font-size:15px}
+/* 画面では A4 用紙を机に置いたように見せる */
+.page{max-width:840px;margin:var(--space-lg) auto;padding:56px 56px 40px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+
+/* ── Header（表題・文書情報・押印欄を1つの表にまとめる） ── */
+.doc-header{display:grid;grid-template-columns:1fr auto;border:2px solid var(--line);margin-bottom:var(--space-xl)}
+.doc-title-cell{display:flex;flex-direction:column;justify-content:center;padding:var(--space-md) 20px;border-right:1px solid var(--line)}
+.doc-kind{font-size:.75rem;color:var(--muted);letter-spacing:.2em}
+.doc-title{font-family:var(--mincho);font-size:1.7rem;font-weight:700;line-height:1.4;letter-spacing:.06em}
+.doc-info{display:grid;grid-template-columns:auto auto;font-size:.8rem;margin-top:var(--space-sm);width:max-content;border:1px solid var(--thin)}
+.doc-info dt{background:var(--cell);padding:1px 10px;border-right:1px solid var(--thin)}
+.doc-info dd{padding:1px 14px;font-variant-numeric:tabular-nums}
+.doc-info dt:not(:last-of-type),.doc-info dd:not(:last-of-type){border-bottom:1px solid var(--thin)}
+.stamps{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:auto minmax(72px,1fr);text-align:center;font-size:.75rem}
+.stamps span{background:var(--cell);border-bottom:1px solid var(--line);padding:2px 0}
+.stamps span,.stamps i{border-left:1px solid var(--line)}
+.stamps span:first-child,.stamps i:nth-child(4){border-left:none}
+
+.doc-overview{border:1px solid var(--line);padding:var(--space-md) 20px;margin-bottom:var(--space-xl)}
+.doc-overview::before{content:"概要";display:block;font-weight:700;font-size:.85rem;margin-bottom:var(--space-xs)}
+
+/* ── 大項目（左に黒い帯の番号、下に太線） ── */
+.category{margin-bottom:var(--space-xl)}
+.category img{max-width:66.67%;height:auto}
+.category-title{display:flex;align-items:stretch;border-bottom:2px solid var(--line);
+  margin-bottom:var(--space-md);font-size:1.25rem;font-weight:700;line-height:1.5}
+.category-num{flex:none;background:var(--ink);color:#fff;padding:2px 14px;margin-right:12px;font-variant-numeric:tabular-nums}
+.category-num::before{content:"第"}
+.category-num::after{content:"項"}
+.category-body{margin-bottom:var(--space-md)}
+
+/* ── Step（1手順を1つの表にする。番号・作業名の行、作業内容の行、確認結果の行） ── */
+.step{display:grid;grid-template-columns:72px 1fr;border:1px solid var(--line);margin-bottom:-1px;break-inside:avoid}
+.step-num{grid-column:1;grid-row:1;background:var(--cell);border-right:1px solid var(--thin);border-bottom:1px solid var(--thin);
+  text-align:center;padding:6px 0;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.step-head{grid-column:2;grid-row:1;border-bottom:1px solid var(--thin);padding:6px 12px}
+.step-ttl{font-size:1rem;font-weight:700}
+.step-body{grid-column:1 / -1;grid-row:2;min-width:0}
+.step-block{display:grid;grid-template-columns:72px 1fr}
+.step-block::before{content:"作業";background:var(--cell);border-right:1px solid var(--thin);text-align:center;padding:8px 0;font-size:.82rem}
+.step-block .step-content{padding:8px 12px;min-width:0}
+.step-block.expected{grid-template-columns:72px 1fr 56px;border-top:1px solid var(--thin)}
+.step-block.expected::before{content:"確認"}
+/* 印刷して記入する確認欄 */
+.step-block.expected::after{content:"";border-left:1px solid var(--thin);background:
+  linear-gradient(#fff,#fff) center/14px 14px no-repeat,linear-gradient(var(--ink),var(--ink)) center/16px 16px no-repeat}
+.step-block-label{display:none}
+
+/* Markdown本文 */
+.md-content p{margin-bottom:.5em}
+.md-content p:last-child{margin-bottom:0}
+.page ul,.page ol{margin-bottom:.5em}
+.page ul{padding-left:1.1em}
+.page ol{padding-left:1.4em}
+.page li{margin-bottom:.1em}
+.md-content code{background:var(--code-bg);border:1px solid #ddd;padding:0 4px;
+  font-size:.85em;font-family:'BIZ UDGothic',ui-monospace,Consolas,monospace}
+.md-content pre{background:var(--code-bg);border:1px solid var(--thin);padding:8px 10px;
+  overflow-x:auto;font-size:.85em;margin-bottom:.5em}
+.md-content pre code{background:transparent;border:none;padding:0}
+.md-content strong{font-weight:700}
+.md-content table{border-collapse:collapse;margin-bottom:var(--space-sm)}
+.md-content table:last-child{margin-bottom:0}
+.md-content th,.md-content td{border:1px solid var(--line);padding:4px 10px;vertical-align:top}
+.md-content th{background:var(--cell);font-weight:700}
+.md-content th:not([align]){text-align:left}
+.step-img{max-width:100%;max-height:300px;object-fit:contain;
+  border:1px solid var(--thin);margin-top:var(--space-sm);display:block}
+
+/* ── 画像の拡大表示（JS不使用） ── */
+.img-zoom{cursor:zoom-in}
+.img-zoom:has(:checked){cursor:zoom-out}
+.img-zoom:has(:checked)::before{content:"";position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.7);animation:img-zoom-fade .25s ease-out}
+.img-zoom:has(:checked) img{position:fixed;top:50%;left:50%;z-index:101;
+  width:auto;height:auto;max-width:90vw;max-height:90vh;margin:0;border:none;
+  transform:translate(-50%,-50%);box-shadow:0 8px 32px rgba(0,0,0,.4);
+  animation:img-zoom-in .25s ease-out}
+@keyframes img-zoom-fade{from{opacity:0}}
+@keyframes img-zoom-in{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
+
+/* ── 右メニュー（目次。用紙の右外に置く） ── */
+.category,.step{scroll-margin-top:var(--space-lg)}
+@media (min-width:1024px){
+  :root{--toc-space:264px;--page-w:min(840px,calc(100% - var(--toc-space)));
+    --page-left:max(0px,min(calc(50% - 420px),calc(100% - 840px - var(--toc-space))))}
+  .page{width:var(--page-w);margin-left:var(--page-left)}
+}
+.toc{display:block;position:fixed;inset:auto;top:var(--space-lg);left:calc(var(--page-left) + var(--page-w) + var(--space-md));width:230px;
+  height:auto;max-height:calc(100vh - 2 * var(--space-lg));margin:0;padding:var(--space-sm) 0;border:1px solid var(--line);
+  background:#fff;color:inherit;overflow-y:auto;font-size:.78rem;line-height:1.5}
+.toc-label{font-weight:700;padding:0 10px var(--space-xs);border-bottom:1px solid var(--line);margin-bottom:var(--space-xs)}
+.toc > ol{scroll-target-group:auto}
+.toc ol{list-style:none}
+.toc ol,.toc li{margin:0;padding:0}
+.toc a{display:block;padding:2px 10px;color:var(--ink);text-decoration:none}
+.toc > ol > li > a{font-weight:700}
+.toc ol ol a{padding-left:22px;color:var(--muted)}
+.toc a:hover{background:var(--cell)}
+.toc a:target-current{background:var(--ink);color:#fff}
+.toc-toggle{display:none;position:fixed;top:var(--space-md);right:var(--space-md);z-index:10;
+  width:40px;height:40px;align-items:center;justify-content:center;
+  border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+@media (max-width:1023.98px){
+  .page{margin:0;padding:var(--space-xl) 20px;box-shadow:none}
+  .doc-header{grid-template-columns:1fr}
+  .doc-title-cell{border-right:none;border-bottom:1px solid var(--line)}
+  .toc-toggle{display:flex}
+  .toc:not(:popover-open){display:none}
+  .toc{top:0;right:0;left:auto;width:min(300px,85vw);height:100vh;max-height:none;padding:var(--space-lg) 0;border-width:0 0 0 1px}
+  .toc::backdrop{background:rgba(0,0,0,.3)}
+}
+
+/* ── Footer ── */
+.doc-footer{text-align:right;padding-top:var(--space-sm);margin-top:var(--space-xl);
+  border-top:1px solid var(--line);font-size:.72rem;color:var(--muted)}
+
+@media print{
+  @page{size:A4;margin:15mm}
+  .toc-toggle{display:none}
+  body{background:#fff;font-size:11px}
+  .page{max-width:none;width:auto;margin:0;padding:0;box-shadow:none}
+  .toc,.toc:not(:popover-open){display:block;position:static;width:auto;height:auto;max-height:none;
+    margin-bottom:var(--space-xl);overflow:visible}
+  .toc > ol{scroll-target-group:none}
+  .category{break-before:page}
+  .step-num,.step-block::before,.stamps span,.doc-info dt,.md-content th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .category-num{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="doc-header">
+  <div class="doc-title-cell">
+    <div class="doc-kind">作業手順書</div>
+    <h1 class="doc-title">{{meta.title}}</h1>
+    <dl class="doc-info">
+      <dt>作成日</dt><dd>{{meta.date}}</dd>
+      <dt>更新日</dt><dd>{{meta.update}}</dd>
+    </dl>
+  </div>
+  <div class="stamps" aria-label="押印欄">
+    <span>承認</span><span>確認</span><span>作成</span>
+    <i></i><i></i><i></i>
+  </div>
+</header>
+
+{{#if root.body}}
+<section class="doc-overview md-content">
+  {{root.body}}
+</section>
+{{/if}}
+
+<nav class="toc" id="toc" popover aria-label="目次">
+  <div class="toc-label">目次</div>
+  <ol>
+    {{#each # steps}}
+    <li>
+      <a href="#sec-{{#.index}}">第{{#.index}}項 {{#}}</a>
+      {{#if ##}}
+      <ol>
+        {{#each ## steps}}
+        <li><a href="#step-{{#.index}}-{{##.index}}">{{#.index}}-{{##.index}} {{##}}</a></li>
+        {{/each}}
+      </ol>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+</nav>
+
+{{#each # steps}}
+<section class="category" id="sec-{{#.index}}">
+  <h2 class="category-title"><span class="category-num">{{#.index}}</span>{{#}}</h2>
+  {{#if #.body}}
+  <div class="category-body md-content">{{#.body}}</div>
+  {{/if}}
+  {{#each ## steps}}
+  <section class="step" id="step-{{#.index}}-{{##.index}}">
+    <div class="step-num">{{#.index}}-{{##.index}}</div>
+    <div class="step-head">
+      <h3 class="step-ttl">{{##}}</h3>
+    </div>
+    <div class="step-body">
+      <div class="step-block instruction">
+        <div class="step-content md-content">{{##.body}}</div>
+      </div>
+      {{#if ##.>}}
+      <div class="step-block expected">
+        <div class="step-block-label">確認</div>
+        <div class="step-content md-content">{{##.>}}</div>
+      </div>
+      {{/if}}
+    </div>
+  </section>
+  {{/each}}
+</section>
+{{/each}}
+
+<footer class="doc-footer">
+  Generated by Tejun.ts &mdash; ${date}
+</footer>
+
+</div>
+
+<button type="button" class="toc-toggle" popovertarget="toc" aria-label="目次を開く">
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</button>
+
+<script>
+// 幅が狭い場合に開いた目次は、項目を選んだら閉じる
+document.getElementById('toc').addEventListener('click', function (e) {
+  if (e.target.closest('a') && this.matches(':popover-open')) this.hidePopover();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{meta.title}}</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+:root{
+  /* 書籍風: 生成りの紙に焦げ茶のインク。アクセントは番号と罫線の一部にだけ使う */
+  --paper:#f7f3ea;--ink:#2b2622;--muted:#776d63;--border:#d9d0c1;--rule:#2b2622;--code-bg:#efe8da;
+  --accent:#8a4b2a;
+  --serif:'Noto Serif JP','Yu Mincho','YuMincho','Hiragino Mincho ProN','BIZ UDPMincho','MS PMincho',serif;
+  --space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:36px;--space-xl:64px;
+}
+body{font-family:var(--serif);background:var(--paper);color:var(--ink);line-height:2;font-size:16.5px;
+  font-feature-settings:"palt";letter-spacing:.03em}
+.page{max-width:720px;margin:0 auto;padding:var(--space-xl) 28px}
+
+/* ── Header（中央揃えの扉ページ風。上下を二重罫で挟む） ── */
+.doc-header{text-align:center;border-top:3px double var(--rule);border-bottom:3px double var(--rule);
+  padding:var(--space-lg) 0;margin-bottom:var(--space-xl)}
+.doc-kicker{font-size:.75rem;letter-spacing:.4em;color:var(--accent);margin-bottom:var(--space-sm)}
+.doc-title{font-size:2.2rem;font-weight:600;line-height:1.5;letter-spacing:.08em}
+.doc-meta{margin-top:var(--space-md);font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.doc-meta span + span::before{content:"／";margin:0 .6em}
+
+.doc-overview{margin-bottom:var(--space-xl)}
+.doc-overview > p:first-child::first-letter{font-size:1.6em;color:var(--accent)}
+
+/* ── 大項目（章扉風。章番号を小さく掲げ、見出しの下に短い罫線） ── */
+.category{margin-bottom:var(--space-xl)}
+.category img{max-width:66.67%;height:auto}
+.category-title{text-align:center;margin-bottom:var(--space-lg);font-size:1.6rem;font-weight:600;line-height:1.5}
+.category-num{display:block;font-size:.8rem;letter-spacing:.35em;color:var(--accent);margin-bottom:var(--space-xs)}
+.category-num::before{content:"第 "}
+.category-num::after{content:" 章"}
+.category-title::after{content:"";display:block;width:48px;height:1px;background:var(--rule);margin:var(--space-md) auto 0}
+.category-body{margin-bottom:var(--space-lg)}
+
+/* ── Step（番号は斜体の数字を余白に置き、本文の左端を揃える） ── */
+.step{display:grid;grid-template-columns:64px 1fr;column-gap:var(--space-md);align-items:baseline;
+  padding-bottom:var(--space-lg);break-inside:avoid}
+.step:last-child{padding-bottom:0}
+.step-num{grid-column:1;grid-row:1;text-align:right;font-style:italic;font-size:1.05rem;color:var(--accent);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.step-head{grid-column:2;grid-row:1}
+.step-ttl{font-size:1.2rem;font-weight:600;line-height:1.6}
+.step-body{grid-column:2;grid-row:2;margin-top:var(--space-sm);min-width:0}
+.step-block{margin-bottom:var(--space-md)}
+.step-block:last-child{margin-bottom:0}
+/* 確認事項は欄外の注記のように、左に細い罫線を引いて控えめに置く */
+.step-block.expected{border-left:1px solid var(--accent);padding:2px 0 2px var(--space-md);font-size:.95em}
+.step-block-label{font-size:.75rem;letter-spacing:.3em;color:var(--accent)}
+
+/* Markdown本文 */
+.md-content p{margin-bottom:.8em}
+.md-content p:last-child{margin-bottom:0}
+.md-content a{color:var(--accent);text-underline-offset:3px}
+.page ul,.page ol{margin-bottom:.8em}
+.page ul{padding-left:1.1em}
+.page ol{padding-left:1.4em}
+.page li{margin-bottom:.2em}
+.md-content code{background:var(--code-bg);padding:1px 5px;letter-spacing:0;
+  font-size:.85em;font-family:ui-monospace,Consolas,'Cascadia Mono',monospace}
+.md-content pre{background:var(--code-bg);padding:12px 14px;border-left:2px solid var(--border);
+  overflow-x:auto;font-size:.85em;line-height:1.7;margin-bottom:.8em}
+.md-content pre code{background:transparent;padding:0}
+.md-content strong{font-weight:700}
+.md-content table{border-collapse:collapse;margin-bottom:var(--space-md);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.md-content table:last-child{margin-bottom:0}
+.md-content th,.md-content td{border-bottom:1px solid var(--border);padding:var(--space-sm) 14px;vertical-align:top}
+.md-content th{font-weight:600;border-bottom-color:var(--rule)}
+.md-content th:not([align]){text-align:left}
+.step-img{max-width:100%;max-height:320px;object-fit:contain;
+  border:1px solid var(--border);margin-top:var(--space-sm);display:block;background:#fff;padding:6px}
+
+/* ── 画像の拡大表示（JS不使用） ── */
+.img-zoom{cursor:zoom-in}
+.img-zoom:has(:checked){cursor:zoom-out}
+.img-zoom:has(:checked)::before{content:"";position:fixed;inset:0;z-index:100;
+  background:rgba(43,38,34,.75);animation:img-zoom-fade .25s ease-out}
+.img-zoom:has(:checked) img{position:fixed;top:50%;left:50%;z-index:101;
+  width:auto;height:auto;max-width:90vw;max-height:90vh;margin:0;border:none;padding:0;
+  transform:translate(-50%,-50%);box-shadow:0 8px 32px rgba(0,0,0,.4);
+  animation:img-zoom-in .25s ease-out}
+@keyframes img-zoom-fade{from{opacity:0}}
+@keyframes img-zoom-in{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
+
+/* ── 右メニュー（目次） ── */
+.category,.step{scroll-margin-top:var(--space-lg)}
+@media (min-width:1024px){
+  :root{--toc-space:264px;--page-w:min(720px,calc(100% - var(--toc-space)));
+    --page-left:max(0px,min(calc(50% - 360px),calc(100% - 720px - var(--toc-space))))}
+  .page{width:var(--page-w);margin-left:var(--page-left)}
+}
+.toc{display:block;position:fixed;inset:auto;top:var(--space-xl);left:calc(var(--page-left) + var(--page-w) + var(--space-md));width:230px;
+  height:auto;max-height:calc(100vh - 2 * var(--space-xl));margin:0;padding:0 1em 0 0;border:none;
+  background:none;color:inherit;overflow-y:auto;font-size:.8rem;line-height:1.6}
+.toc-label{font-size:.72rem;letter-spacing:.35em;color:var(--accent);margin-bottom:var(--space-sm)}
+.toc > ol{scroll-target-group:auto}
+.toc ol{list-style:none}
+.toc ol,.toc li{margin:0;padding:0}
+.toc ol ol{margin:var(--space-xs) 0 var(--space-sm)}
+.toc a{display:block;padding:2px 0;color:var(--muted);text-decoration:none}
+.toc > ol > li > a{color:var(--ink);font-weight:600}
+.toc ol ol a{padding-left:var(--space-md)}
+.toc a:hover{color:var(--accent)}
+.toc a:target-current{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.toc-toggle{display:none;position:fixed;top:var(--space-md);right:var(--space-md);z-index:10;
+  width:40px;height:40px;align-items:center;justify-content:center;border-radius:50%;
+  border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+.toc-toggle:hover{background:var(--ink);color:var(--paper)}
+@media (max-width:1023.98px){
+  .toc-toggle{display:flex}
+  .toc:not(:popover-open){display:none}
+  .toc{top:0;right:0;left:auto;width:min(300px,85vw);height:100vh;max-height:none;
+    padding:var(--space-lg) var(--space-md);background:var(--paper);border-left:1px solid var(--rule)}
+  .toc::backdrop{background:rgba(43,38,34,.3)}
+}
+
+/* ── Footer ── */
+.doc-footer{text-align:center;padding-top:var(--space-md);margin-top:var(--space-xl);
+  border-top:3px double var(--border);font-size:.72rem;letter-spacing:.1em;color:var(--muted)}
+
+@media print{
+  .toc-toggle{display:none}
+  body{background:#fff;font-size:12px}
+  .page{max-width:none;width:auto;margin:0;padding:0}
+  .toc,.toc:not(:popover-open){display:block;position:static;width:auto;height:auto;max-height:none;
+    margin-bottom:var(--space-xl);padding:0;background:none;overflow:visible}
+  .toc > ol{scroll-target-group:none}
+  .category{break-before:page}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="doc-header">
+  <div class="doc-kicker">PROCEDURE</div>
+  <h1 class="doc-title">{{meta.title}}</h1>
+  <div class="doc-meta"><span>作成 {{meta.date}}</span><span>更新 {{meta.update}}</span></div>
+</header>
+
+{{#if root.body}}
+<section class="doc-overview md-content">
+  {{root.body}}
+</section>
+{{/if}}
+
+<nav class="toc" id="toc" popover aria-label="目次">
+  <div class="toc-label">目次</div>
+  <ol>
+    {{#each # steps}}
+    <li>
+      <a href="#sec-{{#.index}}">{{#.index}}　{{#}}</a>
+      {{#if ##}}
+      <ol>
+        {{#each ## steps}}
+        <li><a href="#step-{{#.index}}-{{##.index}}">{{#.index}}.{{##.index}}　{{##}}</a></li>
+        {{/each}}
+      </ol>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+</nav>
+
+{{#each # steps}}
+<section class="category" id="sec-{{#.index}}">
+  <h2 class="category-title"><span class="category-num">{{#.index}}</span>{{#}}</h2>
+  {{#if #.body}}
+  <div class="category-body md-content">{{#.body}}</div>
+  {{/if}}
+  {{#each ## steps}}
+  <section class="step" id="step-{{#.index}}-{{##.index}}">
+    <div class="step-num">{{#.index}}.{{##.index}}</div>
+    <div class="step-head">
+      <h3 class="step-ttl">{{##}}</h3>
+    </div>
+    <div class="step-body">
+      <div class="step-block instruction">
+        <div class="step-content md-content">{{##.body}}</div>
+      </div>
+      {{#if ##.>}}
+      <div class="step-block expected">
+        <div class="step-block-label">確認</div>
+        <div class="step-content md-content">{{##.>}}</div>
+      </div>
+      {{/if}}
+    </div>
+  </section>
+  {{/each}}
+</section>
+{{/each}}
+
+<footer class="doc-footer">
+  Generated by Tejun.ts &mdash; ${date}
+</footer>
+
+</div>
+
+<button type="button" class="toc-toggle" popovertarget="toc" aria-label="目次を開く">
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</button>
+
+<script>
+// 幅が狭い場合に開いた目次は、項目を選んだら閉じる
+document.getElementById('toc').addEventListener('click', function (e) {
+  if (e.target.closest('a') && this.matches(':popover-open')) this.hidePopover();
+});
+</script>
+</body>
+</html>
