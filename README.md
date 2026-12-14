@@ -8,8 +8,6 @@ Tejun.ts は、Markdownで書いた手順書を **HTML**・**Excel（.xlsx）**�
 
 ## こんな困りごとを解決します
 
-![Tejun.ts](./logo/explain.webp "Tejun.ts")
-
 - Excelの手順書で、セルの結合や行の高さ・画像の位置合わせに時間を取られる
 - 手順書を直したのに、どこを変えたのか後から分からない
 - 「読む用」と「作業記録用」で、同じ手順書を2回作っている
@@ -17,6 +15,8 @@ Tejun.ts は、Markdownで書いた手順書を **HTML**・**Excel（.xlsx）**�
 Tejun.ts なら、手順書は **ただのテキスト（Markdown）** として書くだけです。見た目を整えるのはツールの仕事です。
 
 ## Tejun.ts でできること
+
+![Tejun.ts](./logo/explain.webp "Tejun.ts")
 
 - **書くのはテキストだけ**
   見出し・番号付きリスト・引用など、基本的なMarkdownだけで手順書が書けます。レイアウトに悩む時間はなくなります。
