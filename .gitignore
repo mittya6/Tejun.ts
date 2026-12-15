@@ -6,6 +6,7 @@ dist/
 
 # Generated example output
 examples/
+output/
 
 # Test coverage
 coverage/
@@ -35,3 +36,5 @@ Thumbs.db
 
 
 
+# file
+local_memo.md
