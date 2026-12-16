@@ -1,6 +1,6 @@
 # Tejun.ts
 
-![Tejun.ts](./logo/logo.png "Tejun.ts")
+![Tejun.ts](./logo/explain.webp "Tejun.ts")
 
 **Markdownで書いて、HTML・Excel・PDFで配る。**
 
@@ -15,8 +15,6 @@ Tejun.ts は、テキスト（Markdown）で書いた手順書を、**HTML**・*
 Tejun.ts なら、手順書はテキストで書くだけです。見た目はツールが整えます。
 
 ## できること
-
-![Tejun.ts](./logo/explain.webp "Tejun.ts")
 
 | 出力 | 特徴 |
 | --- | --- |
