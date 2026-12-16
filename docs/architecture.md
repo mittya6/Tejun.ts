@@ -130,7 +130,7 @@ sequenceDiagram
     participant XG as excelGenerator
     participant PG as pdfGenerator
 
-    User->>IDX: tejun 手順.md -f html,excel,pdf
+    User->>IDX: tejun 手順.md -f html
     IDX->>INF: expandInputFiles(引数)
     INF-->>IDX: ファイル一覧（グロブ展開済み）
     loop ファイルごと（1件失敗しても継続）
@@ -138,22 +138,20 @@ sequenceDiagram
         GEN->>GEN: 拡張子チェック・テンプレートパス解決
         GEN->>MP: parseMarkdown(内容)
         MP-->>GEN: ProcedureDocument
-        opt HTML形式
+        alt HTML形式
             GEN->>HG: generateHtml(doc, ...)
             HG->>HG: 画像を Data URI 化（ツリー走査）
             HG->>TE: renderTemplate(テンプレート, ctx)
             TE-->>HG: HTML文字列
             HG-->>GEN: 出力パス
-        end
-        opt Excel形式
+        else Excel形式
             GEN->>XG: generateExcel(doc, ...)
             XG->>XG: テンプレート xlsx を読込（hucre）
             XG->>TE: renderCell / extractRowLoop（セル単位）
             TE-->>XG: セル値・行ループ
             XG->>XG: 画像配置を計算し埋め込み（sharp＋layout）
             XG-->>GEN: 出力パス
-        end
-        opt PDF形式
+        else PDF形式
             GEN->>PG: generatePdf(doc, ...)
             PG->>HG: renderHtml(doc, ...)
             HG-->>PG: HTML文字列
@@ -210,18 +208,15 @@ classDiagram
 
 ## 6. テンプレートの解決
 
-`--template` の値は `generate.ts` の `resolveTemplatePaths` が解釈する。
+`--format` は1つの形式だけを受け付ける。`--template` の値は、その形式に対して `generate.ts` の `resolveTemplatePath` が解釈する。
 
 ```mermaid
 flowchart TD
     A["--template の値"] --> B{"拡張子もパス区切りも<br/>無い？"}
-    B -->|はい：プリセット名| C["templates/名前.html と<br/>templates/名前.xlsx を使う"]
-    B -->|いいえ：ファイルパス| D{"拡張子は？"}
-    D -->|.html / .htm| E["HTML・PDF 形式にだけ適用"]
-    D -->|.xlsx| F["Excel 形式にだけ適用"]
-    D -->|それ以外| G{"HTML系と Excel を<br/>両方出力する？"}
-    G -->|はい| H["GeneratorError"]
-    G -->|いいえ| I["どちらの形式にも適用しない"]
+    B -->|はい：プリセット名| C["HTML・PDF は templates/名前.html<br/>Excel は templates/名前.xlsx を使う<br/>（無ければ GeneratorError）"]
+    B -->|いいえ：ファイルパス| D{"拡張子が形式と合う？<br/>HTML・PDF: .html / .htm<br/>Excel: .xlsx"}
+    D -->|はい| E["そのファイルを使う"]
+    D -->|いいえ| H["GeneratorError"]
     A2["--template 未指定"] --> J["既定テンプレート<br/>templates/default.html<br/>templates/default.xlsx"]
 ```
 

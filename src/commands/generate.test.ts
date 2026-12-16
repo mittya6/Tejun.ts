@@ -5,8 +5,8 @@ import {
   runGenerate,
   resolveOutputBaseName,
   isPresetName,
-  resolveTemplatePaths,
-  parseFormats,
+  resolveTemplatePath,
+  parseFormat,
   selectPresetNames,
   listPresetTemplates,
 } from './generate';
@@ -68,61 +68,81 @@ describe('runGenerate', () => {
     it('入力ファイルが存在しない場合は ParseError をスローする', async () => {
       vi.mocked(fs.existsSync).mockReturnValue(false);
       await expect(
-        runGenerate('missing.md', { format: ['html', 'excel'], out: '.' }),
+        runGenerate('missing.md', { format: 'html', out: '.' }),
       ).rejects.toThrow(ParseError);
     });
 
     it('拡張子が .md / .markdown 以外の場合は ParseError をスローする', async () => {
       await expect(
-        runGenerate('input.txt', { format: ['html', 'excel'], out: '.' }),
+        runGenerate('input.txt', { format: 'html', out: '.' }),
       ).rejects.toThrow(ParseError);
     });
 
-    it('HTMLとExcelを出力する場合にテンプレート拡張子が不正だと GeneratorError をスローする', async () => {
+    it('テンプレートファイルの拡張子が出力形式と合わない場合は GeneratorError をスローし何も生成しない', async () => {
       await expect(
-        runGenerate('input.md', { format: ['html', 'excel'], out: '.', template: 'template.docx' }),
+        runGenerate('input.md', { format: 'excel', out: '.', template: 'template.html' }),
       ).rejects.toThrow(GeneratorError);
+      expect(generateExcel).not.toHaveBeenCalled();
     });
 
     it('出力する形式のプリセットファイルがない場合は GeneratorError をスローし何も生成しない', async () => {
       vi.mocked(fs.existsSync).mockImplementation((p) => !String(p).endsWith('nothing.xlsx'));
       await expect(
-        runGenerate('input.md', { format: ['html', 'excel'], out: '.', template: 'nothing' }),
+        runGenerate('input.md', { format: 'excel', out: '.', template: 'nothing' }),
       ).rejects.toThrow(GeneratorError);
-      expect(generateHtml).not.toHaveBeenCalled();
       expect(generateExcel).not.toHaveBeenCalled();
     });
 
     it('--name のプロパティがFront Matterにない場合は ParseError をスローし何も生成しない', async () => {
       await expect(
-        runGenerate('input.md', { format: ['html', 'excel'], out: '.', name: 'meta.filename' }),
+        runGenerate('input.md', { format: 'html', out: '.', name: 'meta.filename' }),
       ).rejects.toThrow(ParseError);
       expect(generateHtml).not.toHaveBeenCalled();
-      expect(generateExcel).not.toHaveBeenCalled();
     });
   });
 
   describe('正常系', () => {
-    it('format=[html] の場合は generateHtml のみを呼び出す', async () => {
-      await runGenerate('input.md', { format: ['html'], out: '.' });
+    it('ステップ数としてH2（##）の数を表示する', async () => {
+      const step = (content: string, index: number) => ({
+        symbol: '##' as const,
+        content,
+        index,
+        children: [],
+      });
+      vi.mocked(parseMarkdown).mockReturnValue({
+        ...SAMPLE_DOC,
+        root: {
+          ...SAMPLE_DOC.root,
+          children: [
+            {
+              symbol: '#',
+              content: '大項目',
+              index: 1,
+              children: [step('手順1', 1), step('手順2', 2), step('手順3', 3)],
+            },
+          ],
+        },
+      });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      await runGenerate('input.md', { format: 'html', out: '.' });
+      expect(log.mock.calls.some(([msg]) => String(msg).includes('ステップ数: 3 '))).toBe(true);
+      log.mockRestore();
+    });
+
+    it('format=html の場合は generateHtml のみを呼び出す', async () => {
+      await runGenerate('input.md', { format: 'html', out: '.' });
       expect(generateHtml).toHaveBeenCalledTimes(1);
       expect(generateExcel).not.toHaveBeenCalled();
     });
 
-    it('format=[excel] の場合は generateExcel のみを呼び出す', async () => {
-      await runGenerate('input.md', { format: ['excel'], out: '.' });
+    it('format=excel の場合は generateExcel のみを呼び出す', async () => {
+      await runGenerate('input.md', { format: 'excel', out: '.' });
       expect(generateExcel).toHaveBeenCalledTimes(1);
       expect(generateHtml).not.toHaveBeenCalled();
     });
 
-    it('format=[html, excel] の場合は両方を呼び出す', async () => {
-      await runGenerate('input.md', { format: ['html', 'excel'], out: '.' });
-      expect(generateHtml).toHaveBeenCalledTimes(1);
-      expect(generateExcel).toHaveBeenCalledTimes(1);
-    });
-
-    it('format=[pdf] の場合は generatePdf のみを呼び出し、--browser の値を渡す', async () => {
-      await runGenerate('input.md', { format: ['pdf'], out: '.', browser: 'C:/edge.exe' });
+    it('format=pdf の場合は generatePdf のみを呼び出し、--browser の値を渡す', async () => {
+      await runGenerate('input.md', { format: 'pdf', out: '.', browser: 'C:/edge.exe' });
       expect(generatePdf).toHaveBeenCalledWith(
         SAMPLE_DOC,
         expect.any(String),
@@ -136,19 +156,18 @@ describe('runGenerate', () => {
     });
 
     it('PDFのみ出力する場合も、.htmlテンプレートがgeneratePdfに渡される', async () => {
-      await runGenerate('input.md', { format: ['pdf'], out: '.', template: 'my-template.html' });
+      await runGenerate('input.md', { format: 'pdf', out: '.', template: 'my-template.html' });
       expect(vi.mocked(generatePdf).mock.calls[0][3]).toBe('my-template.html');
     });
 
     it('プリセット名指定時、PDFにはプリセットの.htmlテンプレートが渡される', async () => {
-      await runGenerate('input.md', { format: ['html', 'pdf'], out: '.', template: 'simple' });
-      expect(vi.mocked(generateHtml).mock.calls[0][3]).toBe(path.join(PRESET_DIR, 'simple.html'));
+      await runGenerate('input.md', { format: 'pdf', out: '.', template: 'simple' });
       expect(vi.mocked(generatePdf).mock.calls[0][3]).toBe(path.join(PRESET_DIR, 'simple.html'));
     });
 
     it('.htmlテンプレート指定時、generateHtmlにテンプレートパスが渡される', async () => {
       await runGenerate('input.md', {
-        format: ['html'],
+        format: 'html',
         out: '.',
         template: 'my-template.html',
       });
@@ -161,16 +180,9 @@ describe('runGenerate', () => {
       );
     });
 
-    it('--name 指定時、Front Matterの値が出力ファイル名として両方の生成に渡される', async () => {
+    it('--name 指定時、Front Matterの値が出力ファイル名として渡される', async () => {
       vi.mocked(parseMarkdown).mockReturnValue({ ...SAMPLE_DOC, meta: { filename: '手順書_v1' } });
-      await runGenerate('input.md', { format: ['html', 'excel'], out: '.', name: 'meta.filename' });
-      expect(generateHtml).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.any(String),
-        undefined,
-        '手順書_v1',
-      );
+      await runGenerate('input.md', { format: 'excel', out: '.', name: 'meta.filename' });
       expect(generateExcel).toHaveBeenCalledWith(
         expect.anything(),
         expect.any(String),
@@ -181,19 +193,20 @@ describe('runGenerate', () => {
     });
 
     it('--name 未指定時は出力ファイル名を渡さない', async () => {
-      await runGenerate('input.md', { format: ['html'], out: '.' });
+      await runGenerate('input.md', { format: 'html', out: '.' });
       expect(vi.mocked(generateHtml).mock.calls[0][4]).toBeUndefined();
     });
 
-    it('プリセット名指定時、両方の生成にプリセットのテンプレートパスが渡される', async () => {
-      await runGenerate('input.md', { format: ['html', 'excel'], out: '.', template: 'simple' });
-      expect(vi.mocked(generateHtml).mock.calls[0][3]).toBe(path.join(PRESET_DIR, 'simple.html'));
-      expect(vi.mocked(generateExcel).mock.calls[0][3]).toBe(path.join(PRESET_DIR, 'simple.xlsx'));
+    it('プリセット名指定時、出力形式に合うプリセットのテンプレートパスが渡される', async () => {
+      await runGenerate('input.md', { format: 'excel', out: '.', template: 'official' });
+      expect(vi.mocked(generateExcel).mock.calls[0][3]).toBe(
+        path.join(PRESET_DIR, 'official.xlsx'),
+      );
     });
 
     it('.xlsxテンプレート指定時、generateExcelにテンプレートパスが渡される', async () => {
       await runGenerate('input.md', {
-        format: ['excel'],
+        format: 'excel',
         out: '.',
         template: 'my-template.xlsx',
       });
@@ -231,18 +244,18 @@ describe('resolveOutputBaseName', () => {
   );
 });
 
-describe('parseFormats', () => {
-  it('1つの形式を配列で返す', () => {
-    expect(parseFormats('pdf')).toEqual(['pdf']);
+describe('parseFormat', () => {
+  it('前後の空白・大文字小文字を整理して出力形式を返す', () => {
+    expect(parseFormat('pdf')).toBe('pdf');
+    expect(parseFormat(' Excel ')).toBe('excel');
   });
 
-  it('カンマ区切りの形式を、空白・大文字小文字・重複を整理して返す', () => {
-    expect(parseFormats('html, PDF,excel,html')).toEqual(['html', 'pdf', 'excel']);
-  });
-
-  it.each(['both', 'docx', 'html,', ''])('不正な値 %s は ParseError をスローする', (value) => {
-    expect(() => parseFormats(value)).toThrow(ParseError);
-  });
+  it.each(['html,excel', 'html,', 'both', 'docx', ''])(
+    '不正な値 %s（複数指定を含む）は ParseError をスローする',
+    (value) => {
+      expect(() => parseFormat(value)).toThrow(ParseError);
+    },
+  );
 });
 
 describe('isPresetName', () => {
@@ -257,29 +270,38 @@ describe('isPresetName', () => {
   });
 });
 
-describe('resolveTemplatePaths', () => {
+describe('resolveTemplatePath', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fs.existsSync).mockReturnValue(true);
   });
 
-  it('未指定の場合は両形式とも既定テンプレートを使う', () => {
-    expect(resolveTemplatePaths(undefined, true, true)).toEqual({});
+  it('未指定の場合は undefined（既定テンプレート）を返す', () => {
+    expect(resolveTemplatePath(undefined, 'html')).toBeUndefined();
   });
 
-  it('プリセット名の場合、出力しない形式のファイルは確認しない', () => {
+  it('プリセット名の場合、HTML・PDFは.html、Excelは.xlsxのパスを返す', () => {
+    expect(resolveTemplatePath('simple', 'html')).toBe(path.join(PRESET_DIR, 'simple.html'));
+    expect(resolveTemplatePath('simple', 'pdf')).toBe(path.join(PRESET_DIR, 'simple.html'));
+    expect(resolveTemplatePath('simple', 'excel')).toBe(path.join(PRESET_DIR, 'simple.xlsx'));
+  });
+
+  it('出力形式のプリセットファイルがない場合は GeneratorError をスローする', () => {
     vi.mocked(fs.existsSync).mockImplementation((p) => !String(p).endsWith('.xlsx'));
-    expect(resolveTemplatePaths('simple', true, false)).toEqual({
-      html: path.join(PRESET_DIR, 'simple.html'),
-      excel: undefined,
-    });
+    expect(() => resolveTemplatePath('simple', 'excel')).toThrow(GeneratorError);
   });
 
-  it('ファイルパスの場合は拡張子が合う形式にだけ使う', () => {
-    expect(resolveTemplatePaths('my.xlsx', true, true)).toEqual({
-      html: undefined,
-      excel: 'my.xlsx',
-    });
+  it('ファイルパスの拡張子が出力形式と合えば、そのパスを返す', () => {
+    expect(resolveTemplatePath('my.xlsx', 'excel')).toBe('my.xlsx');
+    expect(resolveTemplatePath('my.HTM', 'pdf')).toBe('my.HTM');
+  });
+
+  it.each([
+    ['my.xlsx', 'html'],
+    ['my.html', 'excel'],
+    ['my.docx', 'pdf'],
+  ] as const)('ファイル %s を %s に指定すると GeneratorError をスローする', (file, format) => {
+    expect(() => resolveTemplatePath(file, format)).toThrow(GeneratorError);
   });
 });
 
@@ -287,17 +309,13 @@ describe('selectPresetNames', () => {
   const files = ['simple.xlsx', 'default.html', 'default.xlsx', 'slide.html', 'memo.txt'];
 
   it('HTML・PDFは.html、Excelは.xlsxのあるプリセット名を昇順で返す', () => {
-    expect(selectPresetNames(files, ['html'])).toEqual(['default', 'slide']);
-    expect(selectPresetNames(files, ['pdf'])).toEqual(['default', 'slide']);
-    expect(selectPresetNames(files, ['excel'])).toEqual(['default', 'simple']);
-  });
-
-  it('複数形式の場合は全形式のファイルが揃うプリセットだけを返す', () => {
-    expect(selectPresetNames(files, ['html', 'excel'])).toEqual(['default']);
+    expect(selectPresetNames(files, 'html')).toEqual(['default', 'slide']);
+    expect(selectPresetNames(files, 'pdf')).toEqual(['default', 'slide']);
+    expect(selectPresetNames(files, 'excel')).toEqual(['default', 'simple']);
   });
 
   it('該当するファイルがない場合は空配列を返す', () => {
-    expect(selectPresetNames(['memo.txt'], ['html'])).toEqual([]);
+    expect(selectPresetNames(['memo.txt'], 'html')).toEqual([]);
   });
 });
 
@@ -309,7 +327,7 @@ describe('listPresetTemplates', () => {
       entry('default.html', true),
       entry('old.html', false),
     ] as unknown as ReturnType<typeof fs.readdirSync>);
-    expect(listPresetTemplates(['html'])).toEqual(['default']);
+    expect(listPresetTemplates('html')).toEqual(['default']);
     expect(fs.readdirSync).toHaveBeenCalledWith(PRESET_DIR, { withFileTypes: true });
   });
 });

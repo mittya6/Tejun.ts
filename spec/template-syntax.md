@@ -57,5 +57,5 @@ $ npx ts-node src/index.ts ./examples/default.md -f html -t ./templates/default.
 $ npx ts-node src/index.ts ./examples/default.md -f excel -t ./templates/default.xlsx -o ./examples/output
 
 ```
-- f：フォーマットを指定します。html / excel / pdf をカンマ区切りで指定します（例: `html,pdf`）。無指定の場合は html です。PDFにはHTMLテンプレートを使います。
-- t：テンプレートを指定します。無指定の場合、デフォルトのテンプレートファイルを読み込みます。
+- f：フォーマットを指定します。html / excel / pdf のいずれか1つを指定します（カンマ区切りなどの複数指定はエラー）。複数の形式が必要な場合は、形式ごとにコマンドを実行します。無指定の場合、端末から実行したときは選択肢が表示され、それ以外（標準入力が端末でない場合）は html です。PDFにはHTMLテンプレートを使います。
+- t：テンプレートを指定します。ファイルの場合、拡張子は出力形式に合わせます（html / pdf は `.html` / `.htm`、excel は `.xlsx`）。合わない場合はエラーです。拡張子もパス区切りもない値はプリセット名として扱い、`templates/<名前>.html`（html / pdf）または `templates/<名前>.xlsx`（excel）を使います。無指定の場合、端末から実行したときは選択肢が表示され、それ以外はデフォルトのテンプレートファイルを読み込みます。

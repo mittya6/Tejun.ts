@@ -2,7 +2,7 @@
 import { Command } from 'commander';
 import {
   runGenerate,
-  parseFormats,
+  parseFormat,
   listPresetTemplates,
   OUTPUT_FORMATS,
 } from './commands/generate';
@@ -12,10 +12,10 @@ import { expandInputFiles } from './utils/inputFiles';
 import { selectOption } from './utils/prompt';
 
 /** CLIから受け取るオプション（出力形式・テンプレートは未指定なら対話で選ぶ） */
-type CliOptions = Omit<GenerateOptions, 'format'> & { format?: OutputFormat[] };
+type CliOptions = Omit<GenerateOptions, 'format'> & { format?: OutputFormat };
 
 /** 対話で選べないとき（標準入力が端末でない場合）の出力形式 */
-const DEFAULT_FORMATS: OutputFormat[] = ['html'];
+const DEFAULT_FORMAT: OutputFormat = 'html';
 
 /**
  * 出力形式・テンプレートが未指定なら、ユーザーに選択させて補う
@@ -27,11 +27,11 @@ const DEFAULT_FORMATS: OutputFormat[] = ['html'];
  */
 async function completeOptions(options: CliOptions): Promise<GenerateOptions> {
   if (!process.stdin.isTTY) {
-    return { ...options, format: options.format ?? DEFAULT_FORMATS };
+    return { ...options, format: options.format ?? DEFAULT_FORMAT };
   }
   const format =
     options.format ??
-    parseFormats(await selectOption('出力形式を選択してください', OUTPUT_FORMATS));
+    parseFormat(await selectOption('出力形式を選択してください', OUTPUT_FORMATS));
   const template =
     options.template ??
     (await selectOption('テンプレートを選択してください', listPresetTemplates(format)));
@@ -45,7 +45,7 @@ async function completeOptions(options: CliOptions): Promise<GenerateOptions> {
  */
 function buildTemplateHelp(): string {
   const lines = OUTPUT_FORMATS.map(
-    (f) => `  ${f.padEnd(6)}: ${listPresetTemplates([f]).join(', ')}`,
+    (f) => `  ${f.padEnd(6)}: ${listPresetTemplates(f).join(', ')}`,
   );
   return [
     '',
@@ -81,11 +81,11 @@ program
     '変換対象のMarkdownファイルパス（複数指定・ワイルドカード可。例: "docs/*.md"）',
   )
   .option(
-    '-f, --format <formats>',
-    '出力形式: html | excel | pdf（カンマ区切りで複数指定可。例: html,pdf）',
+    '-f, --format <format>',
+    '出力形式: html | excel | pdf のいずれか1つ',
     (val: string) => {
       try {
-        return parseFormats(val);
+        return parseFormat(val);
       } catch (err) {
         reportError(err);
         process.exit(1);

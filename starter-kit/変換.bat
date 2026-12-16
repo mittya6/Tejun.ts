@@ -22,13 +22,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if "%~1"=="" (
-  call %TEJUN% "*.md" -f html,excel -t default -o output
-) else (
-  call %TEJUN% %* -f html,excel -t default -o output
-)
+set FILES=%*
+if "%~1"=="" set FILES="*.md"
 
-if errorlevel 1 (
+set RESULT=0
+call %TEJUN% %FILES% -f html -t default -o output
+if errorlevel 1 set RESULT=1
+call %TEJUN% %FILES% -f excel -t default -o output
+if errorlevel 1 set RESULT=1
+
+if "%RESULT%"=="1" (
   echo.
   echo 変換に失敗しました。上のメッセージを確認してください。
 ) else (

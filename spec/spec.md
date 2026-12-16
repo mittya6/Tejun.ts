@@ -18,7 +18,7 @@
 | --- | --- |
 | **提供形態** | CLIアプリケーション（コマンドラインツール） |
 | **想定実行環境** | Windows, macOS, Linux |
-| **開発言語** | Node.js　V22 (TypeScript)  |
+| **開発言語** | Node.js 24以上 (TypeScript)  |
 | **入力フォーマット** | Markdown（CommonMark準拠 ＋ Tejun.ts独自拡張） |
 | **出力フォーマット** | HTML5（CSS適用済みスタンドアロン）, Excel（`.xlsx`）, PDF |
 

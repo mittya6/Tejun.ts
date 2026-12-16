@@ -15,7 +15,7 @@ export const OUTPUT_FORMATS: readonly OutputFormat[] = ['html', 'excel', 'pdf'];
 
 /** generate コマンドに渡されるオプション */
 export interface GenerateOptions {
-  format: OutputFormat[];
+  format: OutputFormat;
   out: string;
   template?: string;
   /** 出力ファイル名に使うFront Matterのプロパティ（例: `meta.filename`） */
@@ -35,20 +35,20 @@ function isOutputFormat(value: string): value is OutputFormat {
 }
 
 /**
- * `--format` の値（カンマ区切り）を出力形式の一覧に変換する
+ * `--format` の値を出力形式に変換する
  *
- * @param value `--format` に指定された値（例: `html,pdf`）
- * @returns 重複を除いた出力形式の一覧
- * @throws ParseError 未知の形式を含む場合
+ * @param value `--format` に指定された値（例: `pdf`）
+ * @returns 出力形式
+ * @throws ParseError 出力形式のいずれでもない場合（カンマ区切りの複数指定を含む）
  */
-export function parseFormats(value: string): OutputFormat[] {
-  const formats = value.split(',').map((f) => f.trim().toLowerCase());
-  if (!formats.every(isOutputFormat)) {
+export function parseFormat(value: string): OutputFormat {
+  const format = value.trim().toLowerCase();
+  if (!isOutputFormat(format)) {
     throw new ParseError(
-      `--format には ${OUTPUT_FORMATS.join(' / ')} をカンマ区切りで指定してください（例: html,pdf）: ${value}`,
+      `--format には ${OUTPUT_FORMATS.join(' / ')} のいずれか1つを指定してください: ${value}`,
     );
   }
-  return [...new Set(formats)];
+  return format;
 }
 
 /** `--name` で指定するプロパティの接頭辞 */
@@ -88,12 +88,8 @@ const PRESET_TEMPLATE_DIR = path.join(__dirname, '..', '..', 'templates');
 /** パス区切り文字 */
 const PATH_SEPARATOR = /[/\\]/;
 
-/** 出力形式ごとに使うテンプレートファイルのパス（未定義なら既定テンプレート） */
-export interface TemplatePaths {
-  /** HTML・PDF出力に使うテンプレート */
-  html?: string;
-  excel?: string;
-}
+/** ログに表示する出力形式の名前 */
+const FORMAT_LABEL: Record<OutputFormat, string> = { html: 'HTML', excel: 'Excel', pdf: 'PDF' };
 
 /** 出力形式ごとに使うテンプレートの拡張子 */
 const TEMPLATE_EXT: Record<OutputFormat, '.html' | '.xlsx'> = {
@@ -102,36 +98,39 @@ const TEMPLATE_EXT: Record<OutputFormat, '.html' | '.xlsx'> = {
   pdf: '.html',
 };
 
+/** 出力形式ごとに、`--template` にファイルとして指定できる拡張子 */
+const TEMPLATE_FILE_EXTS: Record<OutputFormat, readonly string[]> = {
+  html: ['.html', '.htm'],
+  excel: ['.xlsx'],
+  pdf: ['.html', '.htm'],
+};
+
 /**
- * ファイル名の一覧から、指定したすべての出力形式でテンプレートが揃うプリセット名を求める
+ * ファイル名の一覧から、指定した出力形式のテンプレートがあるプリセット名を求める
  *
  * @param fileNames プリセットディレクトリ内のファイル名
- * @param formats 出力形式
+ * @param format 出力形式
  * @returns プリセット名（拡張子を除くファイル名）の昇順一覧
  */
-export function selectPresetNames(
-  fileNames: readonly string[],
-  formats: readonly OutputFormat[],
-): string[] {
-  const exts = [...new Set(formats.map((f) => TEMPLATE_EXT[f]))];
-  const names = new Set(fileNames.map((f) => path.parse(f).name));
-  return [...names]
-    .filter((name) => exts.every((ext) => fileNames.includes(`${name}${ext}`)))
+export function selectPresetNames(fileNames: readonly string[], format: OutputFormat): string[] {
+  return fileNames
+    .filter((f) => path.extname(f) === TEMPLATE_EXT[format])
+    .map((f) => path.parse(f).name)
     .sort((a, b) => a.localeCompare(b));
 }
 
 /**
  * プリセットディレクトリから、指定した出力形式で使えるプリセット名を取得する（サブフォルダは除く）
  *
- * @param formats 出力形式
+ * @param format 出力形式
  * @returns プリセット名の昇順一覧
  */
-export function listPresetTemplates(formats: readonly OutputFormat[]): string[] {
+export function listPresetTemplates(format: OutputFormat): string[] {
   const fileNames = fs
     .readdirSync(PRESET_TEMPLATE_DIR, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
-  return selectPresetNames(fileNames, formats);
+  return selectPresetNames(fileNames, format);
 }
 
 /**
@@ -163,46 +162,29 @@ function resolvePresetPath(name: string, ext: '.html' | '.xlsx'): string {
 }
 
 /**
- * `--template` の値から、出力形式ごとに使うテンプレートファイルのパスを決定する
+ * `--template` の値から、出力形式で使うテンプレートファイルのパスを決定する
  *
- * プリセット名なら `templates/<名前>.html` / `templates/<名前>.xlsx` を使う。
- * ファイルパスなら、拡張子が合う形式にだけそのファイルを使う。
+ * プリセット名なら `templates/<名前>.html`（HTML・PDF）または `templates/<名前>.xlsx`（Excel）を使う。
  *
  * @param template `--template` に指定された値
- * @param shouldHtml HTMLテンプレートを使う形式（HTML・PDF）を出力するか
- * @param shouldExcel Excelを出力するか
- * @returns 出力形式ごとのテンプレートファイルのパス
- * @throws GeneratorError プリセットが見つからない、または両形式出力時に拡張子が無効な場合
+ * @param format 出力形式
+ * @returns テンプレートファイルのパス。未指定なら undefined（既定テンプレートを使う）
+ * @throws GeneratorError プリセットが見つからない、またはファイルの拡張子が出力形式と合わない場合
  */
-export function resolveTemplatePaths(
+export function resolveTemplatePath(
   template: string | undefined,
-  shouldHtml: boolean,
-  shouldExcel: boolean,
-): TemplatePaths {
-  if (!template) return {};
+  format: OutputFormat,
+): string | undefined {
+  if (!template) return undefined;
+  if (isPresetName(template)) return resolvePresetPath(template, TEMPLATE_EXT[format]);
 
-  if (isPresetName(template)) {
-    return {
-      html: shouldHtml ? resolvePresetPath(template, '.html') : undefined,
-      excel: shouldExcel ? resolvePresetPath(template, '.xlsx') : undefined,
-    };
-  }
-
-  const templateExt = path.extname(template).toLowerCase();
-  const isHtmlTemplate = templateExt === '.html' || templateExt === '.htm';
-  const isExcelTemplate = templateExt === '.xlsx';
-
-  // テンプレートと出力形式の整合性チェック
-  if (shouldHtml && shouldExcel && !isHtmlTemplate && !isExcelTemplate) {
+  const exts = TEMPLATE_FILE_EXTS[format];
+  if (!exts.includes(path.extname(template).toLowerCase())) {
     throw new GeneratorError(
-      `テンプレートファイルの拡張子が無効です: ${template}\n.html または .xlsx を指定してください。`,
+      `${format} の出力には ${exts.join(' / ')} のテンプレートを指定してください: ${template}`,
     );
   }
-
-  return {
-    html: isHtmlTemplate ? template : undefined,
-    excel: isExcelTemplate ? template : undefined,
-  };
+  return template;
 }
 
 /**
@@ -236,58 +218,32 @@ export async function runGenerate(inputFile: string, options: GenerateOptions): 
 
   console.log(`\n📄  ${doc.title}`);
   console.log(
-    `    ステップ数: ${findNodePaths(doc.root, '###').length}  /  出力先: ${path.resolve(options.out)}\n`,
+    `    ステップ数: ${findNodePaths(doc.root, '##').length}  /  出力先: ${path.resolve(options.out)}\n`,
   );
 
   const outputDir = path.resolve(options.out);
+  const templatePath = resolveTemplatePath(options.template, options.format);
 
-  const shouldHtml = options.format.includes('html');
-  const shouldExcel = options.format.includes('excel');
-  const shouldPdf = options.format.includes('pdf');
-
-  const templates = resolveTemplatePaths(options.template, shouldHtml || shouldPdf, shouldExcel);
-
-  const results: string[] = [];
-
-  // HTML生成
-  if (shouldHtml) {
-    const outPath = await generateHtml(
-      doc,
-      resolvedInput,
-      outputDir,
-      templates.html,
-      outputBaseName,
-    );
-    console.log(`  ✅  HTML: ${outPath}`);
-    results.push(outPath);
+  let outPath: string;
+  switch (options.format) {
+    case 'html':
+      outPath = await generateHtml(doc, resolvedInput, outputDir, templatePath, outputBaseName);
+      break;
+    case 'excel':
+      outPath = await generateExcel(doc, resolvedInput, outputDir, templatePath, outputBaseName);
+      break;
+    case 'pdf':
+      outPath = await generatePdf(
+        doc,
+        resolvedInput,
+        outputDir,
+        templatePath,
+        outputBaseName,
+        options.browser,
+      );
+      break;
   }
 
-  // Excel生成
-  if (shouldExcel) {
-    const outPath = await generateExcel(
-      doc,
-      resolvedInput,
-      outputDir,
-      templates.excel,
-      outputBaseName,
-    );
-    console.log(`  ✅  Excel: ${outPath}`);
-    results.push(outPath);
-  }
-
-  // PDF生成
-  if (shouldPdf) {
-    const outPath = await generatePdf(
-      doc,
-      resolvedInput,
-      outputDir,
-      templates.html,
-      outputBaseName,
-      options.browser,
-    );
-    console.log(`  ✅  PDF: ${outPath}`);
-    results.push(outPath);
-  }
-
-  console.log(`\n✨  生成完了 (${results.length}ファイル)\n`);
+  console.log(`  ✅  ${FORMAT_LABEL[options.format]}: ${outPath}`);
+  console.log('\n✨  生成完了\n');
 }
