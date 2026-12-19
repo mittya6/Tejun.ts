@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # zip コマンドは日本語のファイル名にUTF-8の印を付けないため、
+      # Windowsで展開すると文字化けする。Pythonのzipfileは印を付ける。
+      # 中身はzipの直下に置く（エクスプローラーの「すべて展開」で starter-kit/ ができる）。
+      - name: starter-kit.zip を作る
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import zipfile
+
+          root = pathlib.Path('starter-kit')
+          with zipfile.ZipFile('starter-kit.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              for path in sorted(root.rglob('*')):
+                  if path.is_file():
+                      z.write(path, path.relative_to(root).as_posix())
+          PY
+          python3 -m zipfile -l starter-kit.zip
+
+      - name: Release を作って添付
+        run: gh release create "$GITHUB_REF_NAME" starter-kit.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
