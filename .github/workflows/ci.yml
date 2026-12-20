@@ -25,14 +25,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run build
+      - id: install
+        run: npm ci
+      # どれかが落ちても残りは回し、1回の実行で全部の結果が見えるようにする
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run format:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
 
       # 変換.bat と同じ引数でサンプルを変換し、CLI が動くことを確かめる
       - name: サンプルを変換
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: starter-kit
         shell: bash
         run: |
