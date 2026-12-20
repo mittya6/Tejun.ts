@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 利用者は Windows の 変換.bat から使うので、Windows でも回す
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+      # 変換.bat と同じ引数でサンプルを変換し、CLI が動くことを確かめる
+      - name: サンプルを変換
+        working-directory: starter-kit
+        shell: bash
+        run: |
+          node ../dist/index.js "*.md" -f html -t default -o ../ci-output
+          node ../dist/index.js "*.md" -f excel -t default -o ../ci-output
+          ls -l ../ci-output
