@@ -67,15 +67,15 @@ describe('runGenerate', () => {
   describe('異常系', () => {
     it('入力ファイルが存在しない場合は ParseError をスローする', async () => {
       vi.mocked(fs.existsSync).mockReturnValue(false);
-      await expect(
-        runGenerate('missing.md', { format: 'html', out: '.' }),
-      ).rejects.toThrow(ParseError);
+      await expect(runGenerate('missing.md', { format: 'html', out: '.' })).rejects.toThrow(
+        ParseError,
+      );
     });
 
     it('拡張子が .md / .markdown 以外の場合は ParseError をスローする', async () => {
-      await expect(
-        runGenerate('input.txt', { format: 'html', out: '.' }),
-      ).rejects.toThrow(ParseError);
+      await expect(runGenerate('input.txt', { format: 'html', out: '.' })).rejects.toThrow(
+        ParseError,
+      );
     });
 
     it('テンプレートファイルの拡張子が出力形式と合わない場合は GeneratorError をスローし何も生成しない', async () => {

@@ -89,7 +89,9 @@ describe('renderTemplate', () => {
     });
 
     it('{{記号.images}} は要素の中の画像の <img> タグだけになる（同じタグは1回）', () => {
-      const ctx = ctxFrom('# 見出し\n\n## 手順\n\n本文 ![本文](./a.png)\n\n- 項目 ![リスト](./b.png)\n');
+      const ctx = ctxFrom(
+        '# 見出し\n\n## 手順\n\n本文 ![本文](./a.png)\n\n- 項目 ![リスト](./b.png)\n',
+      );
       expect(renderTemplate('{{#each ## steps}}{{##.images}}{{/each}}', ctx)).toBe(
         '<img src="./a.png" alt="本文">\n<img src="./b.png" alt="リスト">',
       );
@@ -102,9 +104,9 @@ describe('renderTemplate', () => {
       expect(renderTemplate('{{#each ## steps}}{{##.body.text}}{{/each}}', ctx)).toBe(
         '<p>本文 </p>\n',
       );
-      expect(renderTemplate('{{#each ## steps}}{{>.text}}|{{##.>.text}}{{/each}}', ctx)).not.toContain(
-        '<img',
-      );
+      expect(
+        renderTemplate('{{#each ## steps}}{{>.text}}|{{##.>.text}}{{/each}}', ctx),
+      ).not.toContain('<img');
       expect(renderTemplate('{{#each ## steps}}{{##.text}}{{/each}}', ctx)).toBe('手順');
     });
 
@@ -388,7 +390,9 @@ ${md.replace('# 見出し\n\n', '')}`);
   });
 
   it('コードブロックの内容を code: true の断片に分ける', () => {
-    const ctx = ctxFrom('# 見出し\n\n## 手順\n\n実行する\n\n```sh\nls -la\ncd /tmp\n```\n\n確認する\n');
+    const ctx = ctxFrom(
+      '# 見出し\n\n## 手順\n\n実行する\n\n```sh\nls -la\ncd /tmp\n```\n\n確認する\n',
+    );
     const [chain] = expandLoopChains([ctx.root], ['##']);
     const { text, segments } = renderCell('{{##}}: {{##.body}}', ctx, chain);
     expect(segments).toEqual([
@@ -582,7 +586,8 @@ describe('stripHtml', () => {
   });
 
   it('空行で区切ったリストでも項目の間は1つの改行にする', () => {
-    const html = '<p>本文</p>\n<ol>\n<li><p>手順A</p>\n</li>\n<li><p>手順B</p>\n</li>\n</ol>\n<p>後</p>\n';
+    const html =
+      '<p>本文</p>\n<ol>\n<li><p>手順A</p>\n</li>\n<li><p>手順B</p>\n</li>\n</ol>\n<p>後</p>\n';
     expect(stripHtml(html)).toBe('本文\n\n1. 手順A\n2. 手順B\n\n後');
   });
 

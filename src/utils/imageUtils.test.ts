@@ -71,7 +71,10 @@ describe('resolveImagePath', () => {
   });
 
   it('URLエンコードされた日本語パスをデコードして解決する', () => {
-    const resolved = resolveImagePath('./%E7%94%BB%E5%83%8F/%E3%83%86%E3%82%B9%E3%83%88.webp', '/base');
+    const resolved = resolveImagePath(
+      './%E7%94%BB%E5%83%8F/%E3%83%86%E3%82%B9%E3%83%88.webp',
+      '/base',
+    );
     expect(resolved).toBe(path.resolve('/base', '画像', 'テスト.webp'));
   });
 
