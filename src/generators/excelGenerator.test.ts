@@ -40,6 +40,34 @@ date: "2026/06/24"
 
 const SAMPLE_DOC: ProcedureDocument = parseMarkdown(SAMPLE_MD);
 
+/**
+ * 既定テンプレート用の文書（現行の書き方: titleはFront Matter、#が大項目、##が手順）。
+ * SAMPLE_MDは旧来の #タイトル/##大項目/###手順 で、カスタムテンプレートのテスト用。
+ */
+const DEFAULT_MD = `---
+title: "ログイン手順"
+date: "2026/06/24"
+---
+# カテゴリA
+
+## 手順1
+
+操作内容1
+
+- ぶどう
+- リンゴ
+
+> 期待結果1
+
+## 手順2
+
+操作内容2
+
+> 期待結果2
+`;
+
+const DEFAULT_DOC: ProcedureDocument = parseMarkdown(DEFAULT_MD);
+
 /** テンプレートのシートを .xlsx に書き出す */
 async function writeTemplate(filePath: string, sheet: Omit<WriteSheet, 'name'>): Promise<void> {
   const output = await writeXlsx({ sheets: [{ name: 'テンプレート', ...sheet }] });
@@ -121,28 +149,29 @@ describe('generateExcel', () => {
   });
 
   it('デフォルトテンプレートでExcelファイルを生成する', async () => {
-    const outPath = await generateExcel(SAMPLE_DOC, inputFile, outputDir);
+    const outPath = await generateExcel(DEFAULT_DOC, inputFile, outputDir);
     expect(fs.existsSync(outPath)).toBe(true);
     expect(path.basename(outPath)).toBe('input.xlsx');
 
     const ws = await readSheet(outPath);
     expect(valueAt(ws, 'B1')).toBe('ログイン手順');
-    // 既定テンプレートの列見出し（B列から 項番|大項目|操作手順|期待される結果|チェック|実施日|実行者）
-    expect(valueAt(ws, 'F3')).toBe('チェック');
-    expect(valueAt(ws, 'G3')).toBe('実施日');
-    expect(valueAt(ws, 'H3')).toBe('実行者');
+    // 既定テンプレートの列見出し（B列から 項番|大項目|操作手順|画像|期待される結果|チェック|実施日|実行者）
+    expect(valueAt(ws, 'F3')).toBe('期待される結果');
+    expect(valueAt(ws, 'G3')).toBe('チェック');
+    expect(valueAt(ws, 'H3')).toBe('実施日');
+    expect(valueAt(ws, 'I3')).toBe('実行者');
   });
 
   it('ステップ数分の行が展開される', async () => {
-    const outPath = await generateExcel(SAMPLE_DOC, inputFile, outputDir);
+    const outPath = await generateExcel(DEFAULT_DOC, inputFile, outputDir);
     const ws = await readSheet(outPath);
     // 行4・行5に手順1・手順2が展開されているはず
     expect(valueAt(ws, 'D4')).toContain('手順1');
     expect(valueAt(ws, 'D5')).toContain('手順2');
   });
 
-  it('デフォルトテンプレートの {{##.index}} は大項目ごとの連番に置換される', async () => {
-    const doc = parseMarkdown(`${SAMPLE_MD}\n## カテゴリB\n\n### 手順3\n`);
+  it('デフォルトテンプレートの項番は大項目ごとの連番に置換される', async () => {
+    const doc = parseMarkdown(`${DEFAULT_MD}\n# カテゴリB\n\n## 手順3\n`);
     const outPath = await generateExcel(doc, inputFile, outputDir);
     const ws = await readSheet(outPath);
     expect(['B4', 'B5', 'B6'].map((ref) => valueAt(ws, ref))).toEqual(['1-1', '1-2', '2-1']);
@@ -356,7 +385,10 @@ describe('generateExcel', () => {
   });
 
   describe('画像の貼り付け', () => {
-    const IMAGE_MD = `# ログイン手順
+    const IMAGE_MD = `---
+title: "ログイン手順"
+---
+# カテゴリA
 
 ## 手順1
 
@@ -388,25 +420,26 @@ describe('generateExcel', () => {
         .sort((a, b) => (a.anchor.from.rowOff ?? 0) - (b.anchor.from.rowOff ?? 0));
     }
 
-    it('画像を含む変数を書いたセルに、文章の下へ縦に並べて貼り付ける', async () => {
+    it('既定テンプレートでは画像専用列に縦に並べて貼り付ける', async () => {
       await writeImages();
       const outPath = await generateExcel(parseMarkdown(IMAGE_MD), inputFile, outputDir);
       const ws = await readSheet(outPath);
 
-      // 既定テンプレート: D列 `{{##}}\n{{##.body}}`（本文・リスト）、E列 `{{##.>}}`（引用）
-      const bodyImages = imagesInColumn(ws, 'D');
-      const quoteImages = imagesInColumn(ws, 'E');
-      expect(bodyImages).toHaveLength(2);
-      expect(quoteImages).toHaveLength(2);
-      for (const image of [...bodyImages, ...quoteImages]) {
+      // 既定テンプレート: D列は文章のみ（.text）、E列が画像専用列（{{##.images}}）、F列は引用の文章のみ
+      expect(imagesInColumn(ws, 'D')).toHaveLength(0);
+      expect(imagesInColumn(ws, 'F')).toHaveLength(0);
+      // 本文・リスト・引用2つの計4枚がE列に集まる
+      const images = imagesInColumn(ws, 'E');
+      expect(images).toHaveLength(4);
+      for (const image of images) {
         expect(image.anchor.from.row).toBe(3);
         // 大きさで指定する（右下の位置で指定しない）
         expect(image.anchor.to).toBeUndefined();
       }
-      // 文章の下から始まり、上の画像と重ならない
-      expect(bodyImages[0].anchor.from.rowOff).toBeGreaterThan(0);
-      const [first, second] = quoteImages;
-      expect(second.anchor.from.rowOff).toBeGreaterThan(first.anchor.from.rowOff ?? 0);
+      // 上から順に重ならず縦に並ぶ
+      for (let i = 1; i < images.length; i++) {
+        expect(images[i].anchor.from.rowOff).toBeGreaterThan(images[i - 1].anchor.from.rowOff ?? 0);
+      }
       // 画像が収まるよう行の高さが広がる
       expect(heightOf(ws, 4)).toBeGreaterThan(100 * 0.75);
     });

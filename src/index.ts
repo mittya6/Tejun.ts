@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import {
-  runGenerate,
-  parseFormat,
-  listPresetTemplates,
-  OUTPUT_FORMATS,
-} from './commands/generate';
+import { runGenerate, parseFormat, listPresetTemplates, OUTPUT_FORMATS } from './commands/generate';
 import type { GenerateOptions, OutputFormat } from './commands/generate';
 import { ParseError, GeneratorError, TemplateError } from './utils/errors';
 import { expandInputFiles } from './utils/inputFiles';
@@ -30,8 +25,7 @@ async function completeOptions(options: CliOptions): Promise<GenerateOptions> {
     return { ...options, format: options.format ?? DEFAULT_FORMAT };
   }
   const format =
-    options.format ??
-    parseFormat(await selectOption('出力形式を選択してください', OUTPUT_FORMATS));
+    options.format ?? parseFormat(await selectOption('出力形式を選択してください', OUTPUT_FORMATS));
   const template =
     options.template ??
     (await selectOption('テンプレートを選択してください', listPresetTemplates(format)));
@@ -44,9 +38,7 @@ async function completeOptions(options: CliOptions): Promise<GenerateOptions> {
  * @returns ヘルプに追記する文字列
  */
 function buildTemplateHelp(): string {
-  const lines = OUTPUT_FORMATS.map(
-    (f) => `  ${f.padEnd(6)}: ${listPresetTemplates(f).join(', ')}`,
-  );
+  const lines = OUTPUT_FORMATS.map((f) => `  ${f.padEnd(6)}: ${listPresetTemplates(f).join(', ')}`);
   return [
     '',
     '選択できるテンプレート（-t に指定するプリセット名）:',
@@ -80,18 +72,14 @@ program
     '<files...>',
     '変換対象のMarkdownファイルパス（複数指定・ワイルドカード可。例: "docs/*.md"）',
   )
-  .option(
-    '-f, --format <format>',
-    '出力形式: html | excel | pdf のいずれか1つ',
-    (val: string) => {
-      try {
-        return parseFormat(val);
-      } catch (err) {
-        reportError(err);
-        process.exit(1);
-      }
-    },
-  )
+  .option('-f, --format <format>', '出力形式: html | excel | pdf のいずれか1つ', (val: string) => {
+    try {
+      return parseFormat(val);
+    } catch (err) {
+      reportError(err);
+      process.exit(1);
+    }
+  })
   .option('-o, --out <directory>', '出力先ディレクトリ', './output')
   .option(
     '-t, --template <file|name>',

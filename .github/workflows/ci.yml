@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 利用者は Windows の 変換.bat から使うので、Windows でも回す
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Windows のランナーは改行をCRLFに変えてチェックアウトするため、
+      # Prettier（endOfLine: lf）が全ファイルを指摘してしまう。LFのまま取り出す。
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - id: install
+        run: npm ci
+      # どれかが落ちても残りは回し、1回の実行で全部の結果が見えるようにする
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run format:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+      # 変換.bat と同じ引数でサンプルを変換し、CLI が動くことを確かめる
+      - name: サンプルを変換
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: starter-kit
+        shell: bash
+        run: |
+          node ../dist/index.js "*.md" -f html -t default -o ../ci-output
+          node ../dist/index.js "*.md" -f excel -t default -o ../ci-output
+          ls -l ../ci-output
