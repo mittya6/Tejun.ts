@@ -128,13 +128,13 @@ author: "山田"
 インストールせずに使う場合は、次のように実行します。
 
 ```bash
-npx github:mittya6/Tejun.ts ./procedure.md
+npx -p tejun.ts tejun ./procedure.md
 ```
 
 インストールして使う場合は、次のように実行します。
 
 ```bash
-npm install git+https://github.com/mittya6/Tejun.ts.git
+npm install tejun.ts
 npx tejun ./procedure.md
 ```
 
