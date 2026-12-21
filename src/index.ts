@@ -66,7 +66,7 @@ const program = new Command();
 
 program
   .name('tejun')
-  .description('Tejun.ts — Markdownの手順書をHTML・Excelに自動変換するCLIツール')
+  .description('Tejun.ts — Markdownの手順書をHTML・Excel・PDFに自動変換するCLIツール')
   .version('1.0.0')
   .argument(
     '<files...>',

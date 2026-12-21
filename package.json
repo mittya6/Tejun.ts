@@ -1,14 +1,19 @@
 {
   "name": "tejun.ts",
   "version": "1.0.0",
-  "description": "Markdown to procedure document converter (HTML/Excel)",
-  "main": "dist/index.js",
+  "description": "Markdown to procedure document converter (HTML/Excel/PDF)",
   "bin": {
     "tejun": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "templates"
+  ],
   "scripts": {
-    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
     "prepare": "npm run build",
+    "prepublishOnly": "npm run lint && npm test",
     "dev": "ts-node src/index.ts",
     "start": "node dist/index.js",
     "lint": "eslint src",
@@ -20,9 +25,25 @@
     "test:coverage": "vitest run --coverage",
     "lint:text": "textlint README.md \"starter-kit/*.md\""
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "markdown",
+    "procedure",
+    "manual",
+    "excel",
+    "html",
+    "pdf",
+    "cli"
+  ],
+  "author": "mittya6",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mittya6/Tejun.ts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mittya6/Tejun.ts/issues"
+  },
+  "homepage": "https://github.com/mittya6/Tejun.ts#readme",
   "engines": {
     "node": ">=24"
   },
