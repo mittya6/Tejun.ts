@@ -46,4 +46,5 @@ jobs:
         run: |
           node ../dist/index.js "*.md" -f html -t default -o ../ci-output
           node ../dist/index.js "*.md" -f excel -t default -o ../ci-output
+          node ../dist/index.js "テストケース*.md" -f excel -t testcase -o ../ci-output/testcase
           ls -l ../ci-output
