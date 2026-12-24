@@ -42,8 +42,10 @@ Tejun.ts なら、手順書はテキストで書くだけです。見た目は�
 ```text
 starter-kit/
 ├─ 手順書サンプル.md   … 書き方の説明付きのサンプル
+├─ テストケースサンプル.md … テストケース（試験項目書）のサンプル
 ├─ images/             … 画像の置き場所
 ├─ 変換.bat            … ダブルクリックで変換
+├─ テストケース変換.bat … テストケースをテストケース用のExcelに変換
 └─ 出力例/             … サンプルを変換したHTML・Excel・PDF
 ```
 
@@ -119,6 +121,8 @@ author: "山田"
 
 実際の例は [starter-kit/](starter-kit/) にあります。
 
+テストケース（試験項目書）を作るときは、[テストケースサンプル.md](starter-kit/テストケースサンプル.md) を元に書き、`テストケース変換.bat` にドラッグ＆ドロップします。書き方は手順書と同じで、1つの `##` がテストケース1件（Excelの1行）になります。Excelには「結果・実施日・実施者・備考」の記入欄が付きます。
+
 ## もっと使いこなす
 
 ### コマンドで使う
@@ -182,7 +186,7 @@ tejun "docs/**/*.md" -f html -t default
 | 出力形式 | プリセット名 |
 | --- | --- |
 | HTML・PDF | `default`, `bold`, `editorial`, `official`, `sidebar`, `simple`, `slide`, `terminal` |
-| Excel | `default`, `official` |
+| Excel | `default`, `official`, `testcase` |
 
 最新の一覧は `tejun -h` で確認できます。
 
