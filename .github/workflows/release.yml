@@ -11,7 +11,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # zip コマンドは日本語のファイル名にUTF-8の印を付けないため、
       # Windowsで展開すると文字化けする。Pythonのzipfileは印を付ける。
